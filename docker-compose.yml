@@ -1,0 +1,21 @@
+services:                     # HACK: "Here is the list of boxes I want to build."
+  postgres_db:                # HACK: The internal DNS name (the street name) of this box.
+    image: postgres:16-alpine # Which official software image to download from DockerHub.
+    container_name: lk_postgres_container # The literal name displayed in your Docker Desktop app.
+    environment:              # Pass internal configuration keys into the container on boot.
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:                    # Cut a window through the city wall.
+      - "${EXTERNAL_DB_PORT}:5432" # [MAC EXTERNAL WINDOW] : [INTERNAL CONTAINER OFFICE]
+    volumes:                  # Punch a pipe out to the Mac's hard drive for permanent storage.
+      - postgres_data:/var/lib/postgresql/data
+    networks:                 # Drop this box into a specific private virtual network.
+      - tracker_network
+
+volumes:                      # Declare the permanent hard-drive space allocation.
+  postgres_data:              # "Docker, manage a safe storage folder on the Mac for my data."
+
+networks:                     # Declare the private virtual networks.
+  tracker_network:            # Create a private VLAN named "tracker_network".
+    driver: bridge            # Use the "bridge" type, which connects containers to each other.
