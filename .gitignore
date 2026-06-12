@@ -1,0 +1,19 @@
+# Python dependencies & caches
+__pycache__/
+*.pyc
+.venv/
+env/
+venches/
+
+# Frontend dependencies & build outputs
+node_modules/
+dist/
+.next/
+
+# Environmental variables & secrets
+.env
+*.env
+.env.local
+
+# Operating system noise
+.DS_Store
