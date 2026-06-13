@@ -13,6 +13,20 @@ services:                     # HACK: "Here is the list of boxes I want to build
     networks:                 # Drop this box into a specific private virtual network.
       - tracker_network
 
+  backend_api:
+      build: ./backend              # Tells Docker to find the Dockerfile inside /backend
+      container_name: lk_backend_container
+      ports:
+        - "8000:8000"               # Expose FastAPI to your Mac browser at localhost:8000
+      volumes:
+        - ./backend:/app            # THE BIND MOUNT: Mirrors your Mac code edits live into the container
+      environment:
+        - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres_db:5432/${POSTGRES_DB}
+      networks:
+        - tracker_network
+      depends_on:
+        - postgres_db               # Enforces start order
+
 volumes:                      # Declare the permanent hard-drive space allocation.
   postgres_data:              # "Docker, manage a safe storage folder on the Mac for my data."
 
