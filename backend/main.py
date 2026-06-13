@@ -1,13 +1,13 @@
 from fastapi import FastAPI, Depends, HTTPException
 from sqlalchemy.orm import Session
 from database import SessionLocal, engine, Base
+import models
+
+# Instruct SQLAlchemy to match your models against the live database container
+# If the tables ("assets", "transactions", "price_snapshots") do not exist, it builds them instantly.
+Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="LK Asset Tracker API")
-
-# @app.get("/health")
-# def health_check():
-#     return {"status": "online", "database": "pending_connection"}
-
 
 # The Database Lifecycle Gatekeeper
 def get_db():
