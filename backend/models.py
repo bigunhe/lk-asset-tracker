@@ -4,18 +4,37 @@ from sqlalchemy import ForeignKey, String, Numeric, DateTime
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from database import Base
 
+class CseDirectory(Base):
+    __tablename__ = "cse_directory"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    # The absolute master unique index constraint for validation lookup
+    ticker: Mapped[str] = mapped_column(String(10), unique=True, index=True)
+    company_name: Mapped[str] = mapped_column(String(100))
+
+    # Link pointing down to the personal assets tracking this profile
+    tracked_assets: Mapped[list["Asset"]] = relationship(back_populates="directory")
+
 class Asset(Base):
     __tablename__ = "assets" # Explictly names the physical table inside PostgreSQL
+
+    id: Mapped[int] = mapped_column(primary_key=True)
     
     # Mapped[int] tells Python this is an integer. 
     # mapped_column(primary_key=True) tells SQL this is the unique identifier for each row.
-    id: Mapped[int] = mapped_column(primary_key=True)
+    directory_id: Mapped[int] = mapped_column(
+        ForeignKey("cse_directory.id", ondelete="RESTRICT"), nullable=False
+    )
     
     # String(10) limits the column to 10 characters maximum.
     # unique=True prevents duplicate tickers (e.g., you cannot have two 'SAMP' rows).
     # index=True tells SQL to build an index tree, making lookups lightning fast.
     ticker: Mapped[str] = mapped_column(String(10), unique=True, index=True)
     company_name: Mapped[str] = mapped_column(String(100))
+
+    # Link back to the master directory record profile in Python memory
+    directory: Mapped["CseDirectory"] = relationship(back_populates="tracked_assets")
     
     # This lets you type `asset.transactions` in Python to get a list of all buy/sell logs.
     transactions: Mapped[list["Transaction"]] = relationship(

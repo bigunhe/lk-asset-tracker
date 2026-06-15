@@ -1,0 +1,9 @@
+[
+  { "ticker": "SAMP", "company_name": "Sampath Bank PLC" },
+  { "ticker": "JKH", "company_name": "John Keells Holdings PLC" },
+  { "ticker": "COMB", "company_name": "Commercial Bank of Ceylon PLC" },
+  { "ticker": "HNB", "company_name": "Hatton National Bank PLC" },
+  { "ticker": "DIAL", "company_name": "Dialog Axiata PLC" },
+  { "ticker": "AEL", "company_name": "Access Engineering PLC" },
+  { "ticker": "HHL", "company_name": "Hemas Holdings PLC" }
+]

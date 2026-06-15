@@ -2,10 +2,20 @@ from fastapi import FastAPI, Depends, HTTPException
 from sqlalchemy.orm import Session
 from database import SessionLocal, engine, Base
 import models
+from seed import seed_cse_directory
 
 # Instruct SQLAlchemy to match your models against the live database container
 # If the tables ("assets", "transactions", "price_snapshots") do not exist, it builds them instantly.
 Base.metadata.create_all(bind=engine)
+
+
+# 2. Open a temporary single-use session to execute initialization queries
+startup_db = SessionLocal()
+try:
+    seed_cse_directory(startup_db)
+finally:
+    startup_db.close() # Instantly release connection block back to pool
+
 
 app = FastAPI(title="LK Asset Tracker API")
 
