@@ -69,7 +69,7 @@ def create_price_snapshot(db: Session, asset_id: int, current_price: float):
     return db_snapshot
 
 
-# --- DELETE AN ASSET FROM WATCHLIST
+# --- DELETE AN ASSET FROM WATCHLIST ---
 
 def delete_watchlist_asset(db: Session, ticker: str) -> bool:
   # 1. Target Identification & Presence Verification
@@ -90,3 +90,19 @@ def delete_watchlist_asset(db: Session, ticker: str) -> bool:
   return True # Hand a green light to the router (will trigger a 204 No Content)
 
 
+# --- GET ASSET PRICE LIST HISTORY ---
+
+def get_asset_price_history(db: Session, ticker: str):
+    # 1. Look up the asset wrapper
+    asset = db.query(models.Asset).filter(models.Asset.ticker == ticker.upper()).first()
+    if not asset:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Asset '{ticker}' is not found in your watchlist."
+        )
+        
+    # 2. Query the snapshots table directly, filtering by asset_id 
+    # and forcing Postgres to stream them out chronologically using the indexed timestamp
+    return db.query(models.PriceSnapshot).filter(
+        models.PriceSnapshot.asset_id == asset.id
+    ).order_by(models.PriceSnapshot.timestamp.asc()).all()
