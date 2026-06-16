@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, ConfigDict  # <-- Added ConfigDict here
 from decimal import Decimal
 from datetime import datetime
 from typing import List, Optional
@@ -16,6 +16,7 @@ class AssetCreate(BaseModel):
     def force_uppercase_ticker(cls, value: str) -> str:
         return value.strip().upper() # Removes accidental spaces and locks uppercase
   
+
 # What the API sends back to the frontend when displaying tracked stocks
 class AssetOut(BaseModel):
     id: int
@@ -23,10 +24,8 @@ class AssetOut(BaseModel):
     ticker: str
     company_name: str
 
-    class Config:
-        # Enforces Pydantic to read raw SQLAlchemy object attributes automatically 
-        # and parse them straight into clean JSON objects
-        from_attributes = True
+    # Pydantic V2 Standard: Informs the engine to read raw SQLAlchemy ORM object attributes
+    model_config = ConfigDict(from_attributes=True)
 
 
 # --- PRICE SNAPSHOT SCHEMAS (Your Tracking Metric) ---
@@ -37,8 +36,7 @@ class PriceSnapshotOut(BaseModel):
     market_price: Decimal
     timestamp: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # --- PORTFOLIO TRANSACTION SCHEMAS ---
@@ -48,6 +46,7 @@ class TransactionCreate(BaseModel):
     quantity: int = Field(..., gt=0, description="Quantity must be greater than zero")
     price: Decimal = Field(..., gt=0, description="Price per share must be positive")
 
+
 class TransactionOut(BaseModel):
     id: int
     asset_id: int
@@ -56,5 +55,4 @@ class TransactionOut(BaseModel):
     price: Decimal
     timestamp: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
