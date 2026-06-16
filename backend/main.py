@@ -1,4 +1,5 @@
 import time
+import asyncio
 from fastapi import FastAPI, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import OperationalError
@@ -8,6 +9,7 @@ import schemas
 import crud
 import scraper
 from seed import seed_cse_directory
+from scheduler import market_clock_loop
 
 
 # --- DEFENSIVE STARTUP RESILIENCE LOOP ---
@@ -42,6 +44,17 @@ finally:
 
 
 app = FastAPI(title="LK Asset Tracker API")
+
+
+# --- CORE BACKGROUND AUTOMATION HOOK ---
+@app.on_event("startup")
+async def start_background_scheduler():
+    """
+    Fires on application boot. Registers the infinite market clock loop
+    directly onto Uvicorn's active async event loop without blocking port 8000.
+    """
+    asyncio.create_task(market_clock_loop())
+# ----------------------------------------
 
 
 # The Database Lifecycle Gatekeeper
