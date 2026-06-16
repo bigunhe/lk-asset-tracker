@@ -5,53 +5,49 @@ from sqlalchemy.orm import Session
 from database import SessionLocal
 import scraper
 
-# The strict operational targets for the Colombo Stock Exchange (LKR time)
-MARKET_TARGET_HOURS = {9, 10, 11, 12, 13, 14}
+# The strict operational targets for the Colombo Stock Exchange (SLST time)
+# This captures the opening bell, mid-day ticks, and the vital 14:30 market close rush
+TARGET_MARKET_TIMESTAMPS = ["09:30", "10:30", "11:30", "12:30", "13:30", "14:30"]
 
 async def market_clock_loop():
     """
-    Perpetual background daemon loop. Evaluates the true Sri Lankan clock 
-    once every 60 seconds and fires the crawler precisely at market marks.
+    Perpetual background daemon loop. Evaluates explicit SLST time strings
+    against market targets. Enclosed in a master safety envelope to prevent silent death.
     """
     print("[SCHEDULER] Core automation clock loop spawned successfully.", flush=True)
 
-    # Track the last hour we executed to prevent duplicate runs within the same 60-second window
-    last_executed_hour = None
+    # String state lock to prevent duplicate runs inside the same minute window
+    last_executed_slot = None
 
     while True:
-        # 1. Enforce localized timezone awareness (Bypassing the Docker UTC trap)
-        slst_time = datetime.now(ZoneInfo("Asia/Colombo"))
-        
-        current_weekday = slst_time.weekday()  # Monday = 0, Friday = 4, Sunday = 6
-        current_hour = slst_time.hour
-        current_minute = slst_time.minute
+        try:
+            # 1. Enforce localized timezone awareness
+            slst_time = datetime.now(ZoneInfo("Asia/Colombo"))
+            current_weekday = slst_time.weekday()    # Monday = 0, Friday = 4, Sunday = 6
+            time_str = slst_time.strftime("%H:%M")   # Formats time to explicit string: "10:30"
 
-        # Gate 1: Check if it's a weekday (Monday to Friday)
-        if current_weekday <= 4:
-            
-            # Gate 2: Evaluate if the current hour matches our target tracking milestones
-            if current_hour in MARKET_TARGET_HOURS:
+            # Gate 1: Check if it's an active market day (Monday through Friday)
+            if current_weekday <= 4:
                 
-                # Special condition: At hour 9, we must only trigger exactly at 09:30 AM
-                is_correct_time = True
-                if current_hour == 9 and current_minute < 30:
-                    is_correct_time = False
-
-                # Gate 3: Structural execution lock check
-                if is_correct_time and current_hour != last_executed_hour:
-                    print(f"[SCHEDULER CONCURRENCY] Market mark hit at {slst_time.strftime('%Y-%m-%d %H:%M:%S')} SLST.", flush=True)
+                # Gate 2: Check if our current time string matches a milestone target string
+                if time_str in TARGET_MARKET_TIMESTAMPS:
                     
-                    # 2. Open an isolated, independent database pipeline block
-                    db: Session = SessionLocal()
-                    try:
-                        # Invoke the crawler engine across the connection pool
-                        scraper.fetch_and_sync_prices(db=db)
-                        last_executed_hour = current_hour  # Lock the state machine for this hour
-                    except Exception as e:
-                        print(f"[SCHEDULER CRITICAL ERROR] Execution collapsed: {e}")
-                    finally:
-                        # Mandatorily close the connection to prevent Postgres port starvation
-                        db.close()
+                    # Gate 3: Structural execution lock check
+                    if time_str != last_executed_slot:
+                        print(f"[SCHEDULER CONCURRENCY] Target market milestone hit at {time_str} SLST.", flush=True)
+                        
+                        # 2. Instantiate isolated connection pool safely inside the protected perimeter
+                        db: Session = SessionLocal()
+                        try:
+                            scraper.fetch_and_sync_prices(db=db)
+                            last_executed_slot = time_str  # Lock this explicit string slot (e.g., "10:30")
+                        finally:
+                            db.close()  # Mandatorily close connection to prevent Postgres starvation
 
-        # Wake up exactly once a minute to re-evaluate the gates without wasting CPU cycles
-        await asyncio.sleep(60)
+        except Exception as e:
+            # THE SAFETY ENVELOPE: Any crash anywhere inside the loop flows straight down here
+            # The error is caught, printed, and the loop is forced to stay alive
+            print(f"[SCHEDULER CRITICAL RECOVERY] Background loop errored: {e}. Healing thread...", flush=True)
+
+        # Pulse every 30 seconds to evaluate the clock twice inside our target minute window
+        await asyncio.sleep(30)
