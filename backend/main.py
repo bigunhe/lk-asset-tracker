@@ -10,6 +10,7 @@ import crud
 import scraper
 from seed import seed_cse_directory
 from scheduler import market_clock_loop
+import portfolio
 
 
 # --- DEFENSIVE STARTUP RESILIENCE LOOP ---
@@ -102,6 +103,23 @@ def remove_from_watchlist(ticker: str, db: Session = Depends(get_db)):
     return
 
 
+@app.post("/assets/{ticker}/transactions", response_model=schemas.TransactionOut, status_code=status.HTTP_201_CREATED)
+def add_transaction_to_asset(ticker: str, transaction_in: schemas.TransactionCreate, db: Session = Depends(get_db)):
+    """
+    Log a fresh historical buy or sell trade parameter against an active watchlist asset.
+    """
+
+    new_transaction = crud.create_asset_transaction(db=db, ticker=ticker, transaction_in=transaction_in)
+
+    if not new_transaction:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Cannot log transaction. Asset '{ticker.upper()}' is not active on your watchlist."
+        )
+
+    return new_transaction
+
+
 @app.get("/assets/{ticker}/prices", response_model=list[schemas.PriceSnapshotOut])
 def view_asset_price_history(ticker: str, db: Session = Depends(get_db)):
     """
@@ -119,6 +137,35 @@ def force_price_synchronization(db: Session = Depends(get_db)):
     """
     result = scraper.fetch_and_sync_prices(db=db)
     return {"message": "Scraper task executed manually", "result": result}
+
+
+@app.get("/portfolio/summary", response_model=schemas.PortfolioSummaryOut)
+def get_portfolio_dashboard_overview(db: Session = Depends(get_db)):
+    """
+    The Master Orchestrator: Extracts transaction history, grabs current prices,
+    triggers the mathematical calculations, and streams the live portfolio matrix.
+    """
+
+    # 1. Fetch the raw ordered transaction ledger from the database disk
+    transactions = crud.get_all_transactions_ordered(db=db)
+
+    # 2. Extract the fast-lookup map of latest scraped stock values
+    latest_prices = crud.get_latest_price_snapshots_map(db=db)
+
+    # 3. Feed the loading dock of your math module and capture the matrix output
+    portfolio_data = portfolio.calculate_portfolio_summary(transactions=transactions, latest_prices=latest_prices)
+
+    # 4. Hand the data back over the HTTP wire. FastAPI converts this directly to JSON text!
+    return portfolio_data
+
+
+@app.get("/transactions", response_model=list[schemas.TransactionOut])
+def dev_get_all_logged_transactions(db: Session = Depends(get_db)):
+    """
+    Dev Tool: Look directly inside the PostgreSQL ledger 
+    to see every transaction currently saved on the disk.
+    """
+    return crud.get_all_transactions_ordered(db=db)
 
 
 # A Live Route Example (Application layer)

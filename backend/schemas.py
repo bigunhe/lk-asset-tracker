@@ -56,3 +56,29 @@ class TransactionOut(BaseModel):
     timestamp: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+# --- CONSOLIDATED PORTFOLIO SUMMARY SCHEMAS ---
+
+class PortfolioTotals(BaseModel):
+    total_cost: Decimal
+    current_value: Decimal
+    unrealized_pl: Decimal
+    return_percentage: Decimal
+
+class HoldingItem(BaseModel):
+    asset_id: int
+    ticker: str
+    company_name: str
+    quantity: int
+    average_cost: Decimal
+    current_price: Decimal
+    total_cost: Decimal
+    current_value: Decimal
+    unrealized_pl: Decimal
+    return_percentage: Decimal
+
+# The Master Container that represents your entire final dashboard payload
+class PortfolioSummaryOut(BaseModel):
+    totals: PortfolioTotals
+    holdings: List[HoldingItem]

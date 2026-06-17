@@ -106,3 +106,57 @@ def get_asset_price_history(db: Session, ticker: str):
     return db.query(models.PriceSnapshot).filter(
         models.PriceSnapshot.asset_id == asset.id
     ).order_by(models.PriceSnapshot.timestamp.asc()).all()
+
+
+def create_asset_transaction(db: Session, ticker: str, transaction_in: schemas.TransactionCreate):
+  
+  # Step A & B: Normalize input and query the master asset watchlist
+  asset = db.query(models.Asset).filter(models.Asset.ticker == ticker.upper()).first()
+
+  if not asset:
+    return None  # Triggers a clean 404 handler inside main.py
+
+  # Step C: Map Pydantic validation fields directly into the SQLAlchemy Model Blueprint
+  db_transaction = models.Transaction(
+    asset_id=asset.id,
+    transaction_type=transaction_in.transaction_type.upper(), # Force standard "BUY"/"SELL" casing
+    quantity=transaction_in.quantity,
+    price=transaction_in.price
+  )
+  
+  # Step D: Commit the staged transaction records firmly to the PostgreSQL volume tracks
+  db.add(db_transaction)
+  db.commit()
+  db.refresh(db_transaction)
+
+  # Step E: Return the live persistent ORM object instance
+  return db_transaction
+
+
+def get_all_transactions_ordered(db: Session):
+  """
+    Queries the transaction table and forces a strict chronological sort 
+    from oldest to newest to ensure moving-average formulas compute accurately.
+  """
+  return db.query(models.Transaction).order_by(models.Transaction.timestamp.asc()).all()
+
+
+def get_latest_price_snapshots_map(db: Session) -> dict:
+    """
+    Queries the price history and builds a fast-lookup dictionary
+    mapping { asset_id: latest_market_price } for the calculation engine.
+    """
+    # Fetch all tracked assets
+    assets = db.query(models.Asset).all()
+    prices_map = {}
+    
+    for asset in assets:
+        # Grab the absolute latest snapshot record for this specific asset id
+        latest_snap = db.query(models.PriceSnapshot)\
+                        .filter(models.PriceSnapshot.asset_id == asset.id)\
+                        .order_by(models.PriceSnapshot.timestamp.desc())\
+                        .first()
+        if latest_snap:
+            prices_map[asset.id] = latest_snap.market_price
+            
+    return prices_map
